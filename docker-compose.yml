@@ -1,0 +1,14 @@
+services:
+  lexinote:
+    build: .
+    image: lexinote:latest
+    container_name: lexinote
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    # 若需宿主机直连网络模式，可取消下一行注释并移除上方 ports 映射
+    # network_mode: host
+    volumes:
+      - ./data:/app/data
+      # 若需启用访问口令或自定义端口，可取消下一行注释挂载自定义配置
+      # - ./config.json:/app/config.json:ro

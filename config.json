@@ -1,0 +1,7 @@
+{
+  "host": "0.0.0.0",
+  "port": 8765,
+  "db_path": "data/vocab.db",
+  "lookup_timeout_sec": 5.0,
+  "access_token": ""
+}

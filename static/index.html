@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>个人单词本</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%232563eb'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>V</text></svg>" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <h1>个人单词本</h1>
+        <span id="stats-summary" class="stats-summary">共 0 · 学习中 0 · 已掌握 0</span>
+      </div>
+      <div class="topbar-actions">
+        <label class="inline-control" title="默认朗读口音">
+          <span>口音</span>
+          <select id="accent-select" aria-label="默认朗读口音">
+            <option value="us">美音 US</option>
+            <option value="uk">英音 UK</option>
+          </select>
+        </label>
+        <label class="inline-control" title="朗读语速">
+          <span>语速</span>
+          <select id="speed-select" aria-label="朗读语速">
+            <option value="0.8">0.8x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.2">1.2x</option>
+          </select>
+        </label>
+        <button id="open-review-btn" class="btn btn-primary" type="button">复习自测</button>
+        <button id="import-btn" class="btn btn-secondary" type="button">导入</button>
+        <button id="export-json-btn" class="btn btn-secondary" type="button">导出 JSON</button>
+        <button id="export-csv-btn" class="btn btn-secondary" type="button">导出 CSV</button>
+        <button id="logout-btn" class="btn btn-secondary hidden" type="button">锁定</button>
+        <input id="import-file-input" type="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- 查词与录入区 -->
+      <section class="panel lookup-panel" aria-label="输入与查词">
+        <form id="lookup-form" class="lookup-bar">
+          <input
+            id="lookup-input"
+            type="text"
+            placeholder="输入英文单词、短语或中文（回车查词）"
+            autocomplete="off"
+            autofocus
+          />
+          <button id="lookup-btn" class="btn btn-primary" type="submit">查词翻译</button>
+          <button id="quick-speak-btn" class="btn btn-secondary" type="button">朗读</button>
+        </form>
+
+        <div id="lookup-preview" class="preview-card hidden">
+          <div class="preview-head">
+            <div class="preview-word-line">
+              <strong id="preview-word-text" class="preview-word"></strong>
+              <span id="preview-phonetic" class="phonetic"></span>
+              <span id="preview-exists-badge" class="badge badge-warn hidden">已在单词本</span>
+            </div>
+            <div class="preview-audio-actions">
+              <button id="preview-speak-us" class="btn btn-sm btn-secondary" type="button">美音朗读</button>
+              <button id="preview-speak-uk" class="btn btn-sm btn-secondary" type="button">英音朗读</button>
+              <button id="preview-close-btn" class="btn btn-sm btn-ghost" type="button">收起</button>
+            </div>
+          </div>
+
+          <p id="preview-warning" class="inline-notice hidden"></p>
+
+          <div id="preview-pos-list" class="pos-list hidden"></div>
+
+          <div class="preview-form-grid">
+            <label class="field">
+              <span>中文释义 / 翻译</span>
+              <textarea id="preview-translation" rows="2" placeholder="输入或微调释义"></textarea>
+            </label>
+            <label class="field">
+              <span>例句（可选）</span>
+              <textarea id="preview-example" rows="2" placeholder="输入或补充例句"></textarea>
+            </label>
+            <label class="field">
+              <span>个人笔记（可选）</span>
+              <input id="preview-note" type="text" placeholder="助记、搭配或易错点" />
+            </label>
+            <label class="field">
+              <span>标签（逗号分隔）</span>
+              <input id="preview-tags" type="text" placeholder="例如：阅读, 高频" />
+            </label>
+          </div>
+
+          <div class="preview-footer">
+            <button id="save-word-btn" class="btn btn-primary" type="button">加入单词本</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 单词本检索与列表区 -->
+      <section class="panel list-panel" aria-label="单词列表">
+        <div class="toolbar">
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="搜索单词、释义、例句或笔记"
+          />
+          <select id="status-filter" aria-label="掌握状态筛选">
+            <option value="all">全部状态</option>
+            <option value="learning">学习中</option>
+            <option value="mastered">已掌握</option>
+          </select>
+          <select id="tag-filter" aria-label="标签筛选">
+            <option value="">全部标签</option>
+          </select>
+          <select id="sort-select" aria-label="排序方式">
+            <option value="recent">最近更新</option>
+            <option value="alpha">字母 A-Z</option>
+          </select>
+        </div>
+
+        <div id="word-list" class="word-list"></div>
+        <div id="empty-state" class="empty-state hidden">暂无符合条件的词条</div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 编辑词条弹窗 -->
+  <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="edit-modal-title">编辑词条</h2>
+        <button id="edit-close-btn" class="btn btn-sm btn-ghost" type="button">关闭</button>
+      </div>
+      <form id="edit-form" class="modal-body">
+        <input id="edit-id" type="hidden" />
+        <div class="edit-row-2col">
+          <label class="field">
+            <span>单词 / 短语</span>
+            <input id="edit-word" type="text" required />
+          </label>
+          <label class="field">
+            <span>音标</span>
+            <input id="edit-phonetic" type="text" />
+          </label>
+        </div>
+        <label class="field">
+          <span>释义 / 翻译</span>
+          <textarea id="edit-translation" rows="3"></textarea>
+        </label>
+        <label class="field">
+          <span>例句</span>
+          <textarea id="edit-example" rows="2"></textarea>
+        </label>
+        <div class="edit-row-2col">
+          <label class="field">
+            <span>个人笔记</span>
+            <input id="edit-note" type="text" />
+          </label>
+          <label class="field">
+            <span>标签（逗号分隔）</span>
+            <input id="edit-tags" type="text" />
+          </label>
+        </div>
+        <label class="checkbox-field">
+          <input id="edit-mastered" type="checkbox" />
+          <span>已掌握</span>
+        </label>
+        <div class="modal-footer">
+          <button id="edit-cancel-btn" class="btn btn-secondary" type="button">取消</button>
+          <button class="btn btn-primary" type="submit">保存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 复习自测弹窗 -->
+  <div id="review-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
+    <div class="modal-dialog review-dialog">
+      <div class="modal-header">
+        <div class="review-header-left">
+          <h2 id="review-modal-title">复习自测</h2>
+          <span id="review-progress" class="stats-summary"></span>
+        </div>
+        <div class="review-mode-switch">
+          <select id="review-mode-select" aria-label="复习模式">
+            <option value="flashcard">看词识义</option>
+            <option value="dictation">听音拼写</option>
+          </select>
+          <button id="review-close-btn" class="btn btn-sm btn-ghost" type="button">退出</button>
+        </div>
+      </div>
+
+      <div id="review-body" class="modal-body">
+        <div id="review-card-content" class="review-card">
+          <div class="review-word-area">
+            <div id="review-word" class="review-word"></div>
+            <div id="review-phonetic" class="phonetic"></div>
+            <button id="review-speak-btn" class="btn btn-sm btn-secondary" type="button">朗读发音</button>
+          </div>
+
+          <!-- 听写输入区 -->
+          <div id="dictation-area" class="dictation-area hidden">
+            <p id="dictation-hint" class="dictation-hint"></p>
+            <form id="dictation-form" class="dictation-form">
+              <input id="dictation-input" type="text" placeholder="听发音输入英文拼写（回车核对）" autocomplete="off" />
+              <button class="btn btn-primary" type="submit">核对</button>
+            </form>
+            <p id="dictation-feedback" class="dictation-feedback hidden"></p>
+          </div>
+
+          <!-- 释义答案区 -->
+          <div id="review-answer-area" class="review-answer hidden">
+            <div class="review-answer-row">
+              <strong>释义：</strong>
+              <span id="review-translation"></span>
+            </div>
+            <div id="review-example-row" class="review-answer-row hidden">
+              <strong>例句：</strong>
+              <span id="review-example"></span>
+            </div>
+            <div id="review-note-row" class="review-answer-row hidden">
+              <strong>笔记：</strong>
+              <span id="review-note"></span>
+            </div>
+          </div>
+
+          <div class="review-actions">
+            <button id="review-reveal-btn" class="btn btn-primary" type="button">显示释义</button>
+            <div id="review-grade-btns" class="review-grade-btns hidden">
+              <button id="review-forgot-btn" class="btn btn-danger" type="button">没记住</button>
+              <button id="review-remember-btn" class="btn btn-secondary" type="button">记住了</button>
+              <button id="review-master-btn" class="btn btn-primary" type="button">已掌握</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="review-done-state" class="empty-state hidden">
+          本轮复习完成
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 访问口令弹窗（仅服务端配置 access_token 时启用） -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-dialog auth-dialog">
+      <div class="modal-header">
+        <h2 id="auth-modal-title">输入访问口令</h2>
+      </div>
+      <form id="auth-form" class="modal-body">
+        <label class="field">
+          <span>当前词库已开启口令保护</span>
+          <input id="auth-token-input" type="password" placeholder="请输入 access_token" autocomplete="current-password" required />
+        </label>
+        <p id="auth-error" class="inline-notice hidden"></p>
+        <div class="modal-footer">
+          <button class="btn btn-primary" type="submit">解锁访问</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
